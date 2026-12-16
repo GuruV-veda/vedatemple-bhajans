@@ -95,6 +95,7 @@ setLoading(true);
 const { data } = await supabase
 .from("songs")
 .select("*,deities(name)")
+.eq("status", "published")
 .order("title");
 
 setSongs(data || []);
@@ -138,11 +139,12 @@ setLoading(true);
 
 const { data } = await supabase
 .from("playlist_songs")
-.select("songs(*)")
+.select("songs!inner(*)")
 .eq("playlist_id", playlistId)
+.eq("songs.status", "published")
 .order("position");
 
-const playlistSongs = data.map((row) => row.songs);
+const playlistSongs = (data || []).map((row) => row.songs);
 
 setSongs(playlistSongs);
 setLoading(false);
