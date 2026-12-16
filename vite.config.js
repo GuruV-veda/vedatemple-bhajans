@@ -8,7 +8,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: 'Veda Temple Bhajans',
+        name: 'Aalayam Bhajans',
         short_name: 'Bhajans',
         start_url: '/',
         display: 'standalone',

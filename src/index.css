@@ -30,6 +30,12 @@ body {
   min-height: 100vh;
 }
 
+/* Fill the screen, whatever the length of the title */
+#root {
+  width: 100%;
+  min-width: 0;
+}
+
 h1 {
   font-size: 3.2em;
   line-height: 1.1;

@@ -207,17 +207,11 @@ return (
 
 <div ref={containerRef} style={styles.app}>
 
-{/* Header with Logo */}
+{/* Header */}
 
 <div style={styles.headerBar}>
 
-<img
-src="/vedalogo.png"
-alt="Vedatemple"
-style={styles.logo}
-/>
-
-<h1 style={styles.header}>Veda Temple Bhajans</h1>
+<h1 style={styles.header}>Aalayam Bhajans</h1>
 
 </div>
 
@@ -497,10 +491,6 @@ alignItems: "center",
 justifyContent: "center",
 gap: "12px",
 marginBottom: "15px"
-},
-
-logo: {
-height: "55px"
 },
 
 header: {
