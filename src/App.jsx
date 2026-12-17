@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef } from "react";
 import { supabase } from "./supabase";
+import { toEasyEnglish } from "./easyEnglish";
 import { Analytics } from "@vercel/analytics/react"
 
 function App() {
@@ -21,13 +22,14 @@ const [selectedPlaylist, setSelectedPlaylist] = useState("");
 
 const [loading, setLoading] = useState(false);
 
-const [viewLanguage, setViewLanguage] = useState("roman");
+const [viewLanguage, setViewLanguage] = useState("easy");
 const [fontSize, setFontSize] = useState(24);
 const [isFullscreen, setIsFullscreen] = useState(false);
 
 const [audioSrc, setAudioSrc] = useState("");
 
 const langShort = {
+easy: "EASY",
 roman: "ROM",
 tamil: "TAM",
 telugu: "TEL",
@@ -157,7 +159,7 @@ const loadSong = (song) => {
 setSelectedSong(song);
 
 if (song?.lyrics?.roman) {
-setViewLanguage("roman");
+setViewLanguage("easy");
 } else {
 const firstLang = Object.keys(song.lyrics || {})[0];
 setViewLanguage(firstLang || "roman");
@@ -343,7 +345,10 @@ style={styles.langButton}
 
 </button>
 
-{Object.keys(selectedSong.lyrics || {}).map((lang) => (
+{[
+...(selectedSong.lyrics?.roman ? ["easy"] : []),
+...Object.keys(selectedSong.lyrics || {})
+].map((lang) => (
 
 <button
 key={lang}
@@ -405,7 +410,9 @@ lineHeight: isFullscreen ? "2.2" : "1.8"
 }}
 >
 
-{selectedSong.lyrics?.[viewLanguage] ||
+{(viewLanguage === "easy"
+? toEasyEnglish(selectedSong.lyrics?.roman)
+: selectedSong.lyrics?.[viewLanguage]) ||
 "Lyrics not available"}
 
 </pre>
