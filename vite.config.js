@@ -7,23 +7,35 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      includeAssets: ['favicon.png', 'apple-touch-icon.png'],
       manifest: {
+        id: '/',
         name: 'Aalayam Bhajans',
         short_name: 'Bhajans',
+        description: 'Bhajan lyrics in six scripts, written as they are sung.',
         start_url: '/',
+        scope: '/',
         display: 'standalone',
-        background_color: '#000000',
-        theme_color: '#f4a261',
+        background_color: '#fff7ed',
+        theme_color: '#ea580c',
         icons: [
           {
             src: '/icon-192.png',
             sizes: '192x192',
-            type: 'image/png'
+            type: 'image/png',
+            purpose: 'any'
           },
           {
             src: '/icon-512.png',
             sizes: '512x512',
-            type: 'image/png'
+            type: 'image/png',
+            purpose: 'any'
+          },
+          {
+            src: '/icon-maskable-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable'
           }
         ]
       }
