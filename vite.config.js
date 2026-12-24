@@ -16,6 +16,9 @@ export default defineConfig({
         start_url: '/',
         scope: '/',
         display: 'standalone',
+        // A song link (/?song=Ayyappa_015) opens in the installed app, reusing its window if it is open.
+        handle_links: 'preferred',
+        launch_handler: { client_mode: ['navigate-existing', 'auto'] },
         background_color: '#fff7ed',
         theme_color: '#ea580c',
         icons: [
