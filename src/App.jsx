@@ -6,6 +6,40 @@ import { Analytics } from "@vercel/analytics/react"
 /* Public half of the key the admin app signs new-song notifications with. */
 const VAPID_PUBLIC_KEY = "BER0sB2jTKhA5pq6Tn2Qyf8I7jiiO0ByXiZijDqkFo9_jI0DLnMkIe_MTZXMke-GNd6kZkDnlpChPoOTuL3QHis";
 
+/* Usage numbers for the admin dashboard: browser or installed app, device, system, browser.
+   No name or account; "visitor" is a random id kept on this device, only to count devices.
+   The location is added by /api/log from Vercel's own headers. */
+const usage = (() => {
+if (typeof window === "undefined") return null;
+const ua = navigator.userAgent;
+const ipad = /ipad/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+const os = /android/i.test(ua) ? "Android" : /iphone|ipod/i.test(ua) || ipad ? "iOS" : /windows/i.test(ua) ? "Windows"
+: /cros/i.test(ua) ? "ChromeOS" : /mac os/i.test(ua) ? "macOS" : /linux/i.test(ua) ? "Linux" : "Other";
+const device = ipad || (/android/i.test(ua) && !/mobile/i.test(ua)) || /tablet/i.test(ua) ? "Tablet"
+: /mobi|iphone|ipod|android/i.test(ua) ? "Phone" : "Desktop";
+const browser = /edg\//i.test(ua) ? "Edge" : /samsungbrowser/i.test(ua) ? "Samsung" : /opr\/|opera/i.test(ua) ? "Opera"
+: /firefox|fxios/i.test(ua) ? "Firefox" : /chrome|crios/i.test(ua) ? "Chrome" : /safari/i.test(ua) ? "Safari" : "Other";
+const mode = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true ? "app" : "browser";
+let visitor = null;
+try {
+visitor = localStorage.getItem("usageId");
+if (!visitor) {
+visitor = crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now();
+localStorage.setItem("usageId", visitor);
+}
+} catch { /* private mode: count without a device id */ }
+return { mode, device, os, browser, visitor };
+})();
+
+const logUsage = (kind, extra = {}) => {
+if (!usage || /^(localhost|127\.|192\.168\.)/.test(window.location.hostname)) return;
+const body = JSON.stringify({ kind, ...usage, ...extra });
+try {
+if (navigator.sendBeacon?.("/api/log", new Blob([body], { type: "application/json" }))) return;
+} catch { /* fall back to fetch */ }
+fetch("/api/log", { method: "POST", headers: { "content-type": "application/json" }, body, keepalive: true }).catch(() => {});
+};
+
 function App() {
 
 const containerRef = useRef(null);
@@ -70,6 +104,7 @@ useEffect(() => {
 fetchSongs();
 fetchDeities();
 fetchPlaylists();
+logUsage("open");
 }, []);
 
 /* Install prompt (Chrome, Edge, Android) and whether the app is already installed */
@@ -288,6 +323,7 @@ const loadSong = (song) => {
 
 setSelectedSong(song);
 setLinkNote("");
+if (song?.code) logUsage("song", { song: song.code });
 
 /* Keep the address bar on this song's link. */
 if (song?.code) {
@@ -593,7 +629,10 @@ style={styles.langButton}
 
 <button
 key={lang}
-onClick={() => setViewLanguage(lang)}
+onClick={() => {
+setViewLanguage(lang);
+if (lang !== viewLanguage) logUsage("script", { script: lang, song: selectedSong.code });
+}}
 style={{
 ...styles.langButton,
 backgroundColor:
