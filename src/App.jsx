@@ -29,6 +29,16 @@ const [isFullscreen, setIsFullscreen] = useState(false);
 const [audioSrc, setAudioSrc] = useState("");
 const [linkNote, setLinkNote] = useState("");
 
+/* Install / Open in app, shown only when the page is open in a browser, not in the installed app. */
+const inApp =
+typeof window !== "undefined" &&
+(window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true);
+const isIOS = typeof navigator !== "undefined" && /iphone|ipad|ipod/i.test(navigator.userAgent);
+const isAndroid = typeof navigator !== "undefined" && /android/i.test(navigator.userAgent);
+const [installPrompt, setInstallPrompt] = useState(null);
+const [isInstalled, setIsInstalled] = useState(false);
+const [installHelp, setInstallHelp] = useState(false);
+
 /* The page blocks copying; this lets only the Copy link button through. */
 const allowCopyRef = useRef(false);
 /* A shared link (?song=Ayyappa_015) is opened once, when the songs first load. */
@@ -52,6 +62,47 @@ fetchSongs();
 fetchDeities();
 fetchPlaylists();
 }, []);
+
+/* Install prompt (Chrome, Edge, Android) and whether the app is already installed */
+useEffect(() => {
+if (inApp) return;
+const onPrompt = (e) => {
+e.preventDefault();
+setInstallPrompt(e);
+};
+const onInstalled = () => {
+setInstallPrompt(null);
+setIsInstalled(true);
+};
+window.addEventListener("beforeinstallprompt", onPrompt);
+window.addEventListener("appinstalled", onInstalled);
+navigator.getInstalledRelatedApps?.()
+.then((apps) => { if (apps.length) setIsInstalled(true); })
+.catch(() => {});
+return () => {
+window.removeEventListener("beforeinstallprompt", onPrompt);
+window.removeEventListener("appinstalled", onInstalled);
+};
+}, []);
+
+const installApp = async () => {
+if (installPrompt) {
+installPrompt.prompt();
+const { outcome } = await installPrompt.userChoice;
+if (outcome === "accepted") setInstallPrompt(null);
+} else {
+setInstallHelp((v) => !v);
+}
+};
+
+/* The link to open: the page as it is now, so an open song stays open. */
+const openInAppHref = () => {
+const here = window.location.href;
+if (!isAndroid) return here;
+/* Android hands an intent link to the installed app, falling back to the page itself. */
+const url = new URL(here);
+return `intent://${url.host}${url.pathname}${url.search}#Intent;scheme=https;S.browser_fallback_url=${encodeURIComponent(here)};end`;
+};
 
 /* Prevent Copy / Right Click */
 useEffect(() => {
@@ -306,7 +357,21 @@ return (
 
 <h1 style={styles.header}>Aalayam Bhajans</h1>
 
+{!inApp && isInstalled && (
+<a href={openInAppHref()} target="_blank" rel="noopener" style={styles.appButton}>Open in app</a>
+)}
+
+{!inApp && !isInstalled && (installPrompt || isIOS) && (
+<button onClick={installApp} style={styles.appButton}>Install app</button>
+)}
+
 </div>
+
+{installHelp && (
+<div style={styles.installHelp}>
+To install on iPhone or iPad: tap the Share button <strong>(□↑)</strong>, then <strong>Add to Home Screen</strong>.
+</div>
+)}
 
 <div style={isFullscreen ? styles.containerFullscreen : styles.container}>
 
@@ -597,10 +662,32 @@ minHeight: "100vh"
 
 headerBar: {
 display: "flex",
+flexWrap: "wrap",
 alignItems: "center",
 justifyContent: "center",
 gap: "12px",
 marginBottom: "15px"
+},
+
+appButton: {
+padding: "8px 14px",
+borderRadius: "20px",
+border: "none",
+background: "#ea580c",
+color: "#fff7ed",
+fontSize: "15px",
+cursor: "pointer",
+textDecoration: "none",
+whiteSpace: "nowrap"
+},
+
+installHelp: {
+background: "#fff7ed",
+border: "1px solid #fdba74",
+borderRadius: "10px",
+padding: "10px 14px",
+margin: "0 0 12px",
+color: "#7c2d12"
 },
 
 header: {

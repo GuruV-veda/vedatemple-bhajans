@@ -18,6 +18,8 @@ export default defineConfig({
         display: 'standalone',
         // A song link (/?song=Ayyappa_015) opens in the installed app, reusing its window if it is open.
         handle_links: 'preferred',
+        // Lets the page ask Chrome whether this app is already installed (Open in app button).
+        related_applications: [{ platform: 'webapp', url: '/manifest.webmanifest' }],
         launch_handler: { client_mode: ['navigate-existing', 'auto'] },
         background_color: '#fff7ed',
         theme_color: '#ea580c',
