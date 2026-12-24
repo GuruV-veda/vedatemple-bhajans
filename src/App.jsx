@@ -7,6 +7,27 @@ import { Analytics } from "@vercel/analytics/react"
 /* Public half of the key the admin app signs new-song notifications with. */
 const VAPID_PUBLIC_KEY = "BER0sB2jTKhA5pq6Tn2Qyf8I7jiiO0ByXiZijDqkFo9_jI0DLnMkIe_MTZXMke-GNd6kZkDnlpChPoOTuL3QHis";
 
+/* One song's text from /api/song. A dropped connection or a server hiccup is tried again
+   twice before giving up; a refusal (limit reached, song missing) is not. */
+const NO_CONNECTION = "Could not reach the server. Check the connection and tap Try again.";
+const fetchSongText = async (code) => {
+for (let attempt = 0; ; attempt++) {
+let r;
+try {
+r = await fetch(`/api/song?code=${encodeURIComponent(code)}`);
+} catch {
+r = null;
+}
+if (r && r.status < 500) {
+const d = await r.json().catch(() => ({}));
+if (r.ok && d.s) return unscramble(d.s);
+throw new Error(d.error || "Could not open this song. Please try again.");
+}
+if (attempt >= 2) throw new Error(r ? "Songs are not available right now. Please try again." : NO_CONNECTION);
+await new Promise((done) => setTimeout(done, 700 * (attempt + 1)));
+}
+};
+
 /* Song details the list needs. The text of a song is fetched one at a time from /api/song when it is opened. */
 const SONG_COLUMNS = "id,code,slug,title,origin_language,status,created_at,audio,author,source,tags,deity_id,deities(name)";
 
@@ -355,12 +376,7 @@ window.history.replaceState(null, "", url);
 pickLanguage(cached || song.lyrics);
 
 if (!cached && song?.code) {
-fetch(`/api/song?code=${encodeURIComponent(song.code)}`)
-.then(async (r) => {
-const d = await r.json().catch(() => ({}));
-if (!r.ok || !d.s) throw new Error(d.error || "Could not open this song. Please try again.");
-return unscramble(d.s);
-})
+fetchSongText(song.code)
 .then((lyrics) => {
 lyricsCache.current.set(song.code, lyrics);
 if (openCodeRef.current !== song.code) return;
@@ -731,6 +747,10 @@ lineHeight: isFullscreen ? "2.2" : "1.8"
 "Lyrics not available")}
 
 </pre>
+
+{lyricsNote && (
+<button onClick={() => loadSong(selectedSong)} style={styles.appButton}>Try again</button>
+)}
 
 </div>
 
