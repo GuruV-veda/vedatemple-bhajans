@@ -6,6 +6,9 @@ import { Analytics } from "@vercel/analytics/react"
 /* Public half of the key the admin app signs new-song notifications with. */
 const VAPID_PUBLIC_KEY = "BER0sB2jTKhA5pq6Tn2Qyf8I7jiiO0ByXiZijDqkFo9_jI0DLnMkIe_MTZXMke-GNd6kZkDnlpChPoOTuL3QHis";
 
+/* Song details the list needs. The text of a song is fetched one at a time from /api/song when it is opened. */
+const SONG_COLUMNS = "id,code,slug,title,origin_language,status,created_at,audio,author,source,tags,deity_id,deities(name)";
+
 /* Usage numbers for the admin dashboard: browser or installed app, device, system, browser.
    No name or account; "visitor" is a random id kept on this device, only to count devices.
    The location is added by /api/log from Vercel's own headers. */
@@ -99,6 +102,11 @@ malayalam: "MAL",
 devanagari: "SANS"
 };
 const lyricsRef = useRef(null);
+
+/* Song text already fetched this visit, by code, and which song is open now. */
+const lyricsCache = useRef(new Map());
+const openCodeRef = useRef(null);
+const [lyricsNote, setLyricsNote] = useState("");
 
 /* Load Initial Data */
 
@@ -256,7 +264,7 @@ setLoading(true);
 
 const { data } = await supabase
 .from("songs")
-.select("*,deities(name)")
+.select(SONG_COLUMNS)
 .eq("status", "published")
 .order("title");
 
@@ -308,7 +316,7 @@ setLoading(true);
 
 const { data } = await supabase
 .from("playlist_songs")
-.select("songs!inner(*)")
+.select(`songs!inner(${SONG_COLUMNS})`)
 .eq("playlist_id", playlistId)
 .eq("songs.status", "published")
 .order("position");
@@ -321,10 +329,19 @@ setLoading(false);
 
 /* Select Song */
 
+/* Easy view first when there is Roman text, else the song's first script. */
+const pickLanguage = (lyrics) => {
+if (lyrics?.roman) setViewLanguage("easy");
+else setViewLanguage(Object.keys(lyrics || {})[0] || "roman");
+};
+
 const loadSong = (song) => {
 
-setSelectedSong(song);
+const cached = lyricsCache.current.get(song.code);
+openCodeRef.current = song.code;
+setSelectedSong(cached ? { ...song, lyrics: cached } : song);
 setLinkNote("");
+setLyricsNote("");
 if (song?.code) logUsage("song", { song: song.code });
 
 /* Keep the address bar on this song's link. */
@@ -334,11 +351,24 @@ url.searchParams.set("song", song.code);
 window.history.replaceState(null, "", url);
 }
 
-if (song?.lyrics?.roman) {
-setViewLanguage("easy");
-} else {
-const firstLang = Object.keys(song.lyrics || {})[0];
-setViewLanguage(firstLang || "roman");
+pickLanguage(cached || song.lyrics);
+
+if (!cached && song?.code) {
+fetch(`/api/song?code=${encodeURIComponent(song.code)}`)
+.then(async (r) => {
+const d = await r.json().catch(() => ({}));
+if (!r.ok || !d.lyrics) throw new Error(d.error || "Could not open this song. Please try again.");
+return d.lyrics;
+})
+.then((lyrics) => {
+lyricsCache.current.set(song.code, lyrics);
+if (openCodeRef.current !== song.code) return;
+setSelectedSong((prev) => (prev?.code === song.code ? { ...prev, lyrics } : prev));
+pickLanguage(lyrics);
+})
+.catch((e) => {
+if (openCodeRef.current === song.code) setLyricsNote(e.message);
+});
 }
 
 setFontSize(24);
@@ -692,10 +722,12 @@ lineHeight: isFullscreen ? "2.2" : "1.8"
 }}
 >
 
-{(viewLanguage === "easy"
+{lyricsNote ||
+(!selectedSong.lyrics ? "Loading..." :
+(viewLanguage === "easy"
 ? toEasyEnglish(selectedSong.lyrics?.roman)
 : selectedSong.lyrics?.[viewLanguage]) ||
-"Lyrics not available"}
+"Lyrics not available")}
 
 </pre>
 
