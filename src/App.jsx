@@ -12,6 +12,8 @@ const VAPID_PUBLIC_KEY = "BER0sB2jTKhA5pq6Tn2Qyf8I7jiiO0ByXiZijDqkFo9_jI0DLnMkIe
 const usage = (() => {
 if (typeof window === "undefined") return null;
 const ua = navigator.userAgent;
+/* Robots (search engines, link previews, test tools) are not counted. */
+if (navigator.webdriver || /bot|crawl|spider|slurp|headless|lighthouse|pagespeed|preview|facebookexternalhit|bingpreview|phantomjs|puppeteer|playwright/i.test(ua)) return null;
 const ipad = /ipad/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
 const os = /android/i.test(ua) ? "Android" : /iphone|ipod/i.test(ua) || ipad ? "iOS" : /windows/i.test(ua) ? "Windows"
 : /cros/i.test(ua) ? "ChromeOS" : /mac os/i.test(ua) ? "macOS" : /linux/i.test(ua) ? "Linux" : "Other";

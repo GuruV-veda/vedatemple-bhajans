@@ -33,6 +33,13 @@ export default async function handler(req, res) {
     return;
   }
 
+  // Robots that run the page anyway are not counted (the app skips the ones it can tell).
+  const agent = String(req.headers["user-agent"] || "");
+  if (/bot|crawl|spider|slurp|headless|lighthouse|pagespeed|preview|facebookexternalhit/i.test(agent)) {
+    res.status(204).end();
+    return;
+  }
+
   const row = {
     p_kind: body.kind,
     p_mode: text(body.mode, 20),
