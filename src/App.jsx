@@ -174,29 +174,56 @@ setAudioSrc(song.audio || "");
 
 /* Next / Previous */
 
+/* Next and previous follow the deity's list, so within a deity they go by number, also after a search. */
+const shownList = () =>
+browseList.some((s) => s.id === selectedSong.id) ? browseList : songs;
+
 const nextSong = () => {
-const index = songs.findIndex((s) => s.id === selectedSong.id);
-const next = songs[index + 1];
+const list = shownList();
+const index = list.findIndex((s) => s.id === selectedSong.id);
+const next = list[index + 1];
 if (next) loadSong(next);
 };
 
 const prevSong = () => {
-const index = songs.findIndex((s) => s.id === selectedSong.id);
-const prev = songs[index - 1];
+const list = shownList();
+const index = list.findIndex((s) => s.id === selectedSong.id);
+const prev = list[index - 1];
 if (prev) loadSong(prev);
 };
 
 /* Filtering */
 
-const filteredSongs = songs
-.filter((song) =>
-(song.title || "").toLowerCase().includes(searchTerm.toLowerCase())
-)
+/* A song's number within its deity, from its code: Ayyappa_015 is 15, shown as "15"; Murugan_003 as "03". */
+const songNumber = (song) => {
+const m = (song.code || "").match(/_(\d+)$/);
+return m ? parseInt(m[1], 10) : null;
+};
+const shownNumber = (song) => {
+const n = songNumber(song);
+return n === null ? "" : String(n).padStart(2, "0");
+};
+
+/* Typing only digits finds songs by number: pick Ayyappa, type 15. */
+const search = searchTerm.trim();
+const byNumber = /^\d+$/.test(search);
+
+const browseList = songs
 .filter((song) =>
 selectedDeity ? song.deity_id === selectedDeity : true
 )
 .filter((song) =>
 selectedTag ? song.tags?.includes(selectedTag) : true
+);
+
+/* Within one deity, list the songs in number order. */
+if (selectedDeity && !selectedPlaylist)
+browseList.sort((a, b) => (songNumber(a) ?? 1e9) - (songNumber(b) ?? 1e9));
+
+const filteredSongs = browseList.filter((song) =>
+byNumber
+? songNumber(song) === parseInt(search, 10)
+: (song.title || "").toLowerCase().includes(search.toLowerCase())
 );
 
 
@@ -227,7 +254,7 @@ return (
 
 <input
 type="text"
-placeholder="Search songs..."
+placeholder="Search songs or song no..."
 value={searchTerm}
 onChange={(e) => setSearchTerm(e.target.value)}
 style={styles.input}
@@ -299,7 +326,10 @@ style={styles.songItem}
 onClick={() => loadSong(song)}
 >
 
-<div style={{fontWeight:"bold", color: "#120ef8" }}>{song.title}</div>
+<div style={{fontWeight:"bold", color: "#120ef8" }}>
+{shownNumber(song) && <span style={styles.songNumber}>{shownNumber(song)}</span>}
+{song.title}
+</div>
 
 <small style={{font:"16px TimesNewRoman", color: "#ce5555", fontStyle: "italic",marginTop: "4px", display: "block" }}>
 {song.deities?.name}
@@ -329,6 +359,7 @@ onClick={() => loadSong(song)}
 
 <p>
 <strong>Deity:</strong> {selectedSong.deities?.name}
+{shownNumber(selectedSong) && <> &nbsp; <strong>No.</strong> {shownNumber(selectedSong)}</>}
 </p>
 
 <div style={styles.languageBar}>
@@ -552,6 +583,18 @@ padding: "12px",
 borderBottom: "1px solid #f3f3f3",
 cursor: "pointer",
 borderRadius: "6px"
+},
+
+songNumber: {
+display: "inline-block",
+minWidth: "2.2em",
+marginRight: "8px",
+padding: "1px 6px",
+borderRadius: "4px",
+background: "#ea580c",
+color: "#fff7ed",
+textAlign: "center",
+fontVariantNumeric: "tabular-nums"
 },
 
 languageBar: {
