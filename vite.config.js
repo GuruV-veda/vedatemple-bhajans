@@ -8,6 +8,8 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.png', 'apple-touch-icon.png'],
+      // New-song notifications: shows them and opens the song when tapped.
+      workbox: { importScripts: ['/push-sw.js'] },
       manifest: {
         id: '/',
         name: 'Aalayam Bhajans',

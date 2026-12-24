@@ -3,6 +3,9 @@ import { supabase } from "./supabase";
 import { toEasyEnglish } from "./easyEnglish";
 import { Analytics } from "@vercel/analytics/react"
 
+/* Public half of the key the admin app signs new-song notifications with. */
+const VAPID_PUBLIC_KEY = "BER0sB2jTKhA5pq6Tn2Qyf8I7jiiO0ByXiZijDqkFo9_jI0DLnMkIe_MTZXMke-GNd6kZkDnlpChPoOTuL3QHis";
+
 function App() {
 
 const containerRef = useRef(null);
@@ -38,6 +41,12 @@ const isAndroid = typeof navigator !== "undefined" && /android/i.test(navigator.
 const [installPrompt, setInstallPrompt] = useState(null);
 const [isInstalled, setIsInstalled] = useState(false);
 const [installHelp, setInstallHelp] = useState(false);
+
+/* New-song notifications. iPhone and iPad allow them only in the installed app. */
+const pushSupported =
+typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const [alertsOn, setAlertsOn] = useState(false);
+const [alertNote, setAlertNote] = useState("");
 
 /* The page blocks copying; this lets only the Copy link button through. */
 const allowCopyRef = useRef(false);
@@ -92,6 +101,62 @@ const { outcome } = await installPrompt.userChoice;
 if (outcome === "accepted") setInstallPrompt(null);
 } else {
 setInstallHelp((v) => !v);
+}
+};
+
+/* Whether this device already gets new-song notifications */
+useEffect(() => {
+if (!pushSupported) return;
+navigator.serviceWorker.ready
+.then((reg) => reg.pushManager.getSubscription())
+.then((sub) => {
+const on = !!sub && Notification.permission === "granted";
+setAlertsOn(on);
+/* Saved again each visit, in case it was not saved before or the browser renewed it. */
+if (on) {
+const { endpoint, keys } = sub.toJSON();
+supabase.rpc("save_push_subscription", { p_endpoint: endpoint, p_p256dh: keys.p256dh, p_auth: keys.auth }).then(() => {}, () => {});
+}
+})
+.catch(() => {});
+}, []);
+
+const toggleAlerts = async () => {
+setAlertNote("");
+if (!pushSupported) {
+setAlertNote(isIOS
+? "To get new-song notifications on iPhone or iPad, install the app first (Share, then Add to Home Screen) and open it from the Home Screen."
+: "This browser cannot show notifications.");
+return;
+}
+try {
+const reg = await navigator.serviceWorker.ready;
+if (alertsOn) {
+const sub = await reg.pushManager.getSubscription();
+if (sub) {
+await supabase.rpc("remove_push_subscription", { p_endpoint: sub.endpoint });
+await sub.unsubscribe();
+}
+setAlertsOn(false);
+setAlertNote("Notifications are off.");
+return;
+}
+const permission = await Notification.requestPermission();
+if (permission !== "granted") {
+setAlertNote("Notifications are blocked. Allow them for this site in the browser's settings, then try again.");
+return;
+}
+const sub =
+(await reg.pushManager.getSubscription()) ||
+(await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: VAPID_PUBLIC_KEY }));
+const { endpoint, keys } = sub.toJSON();
+const { error } = await supabase.rpc("save_push_subscription", { p_endpoint: endpoint, p_p256dh: keys.p256dh, p_auth: keys.auth });
+if (error) throw error;
+setAlertsOn(true);
+setAlertNote("You will be told when new songs are added.");
+} catch (e) {
+setAlertNote("Could not turn on notifications. Please try again later.");
+console.error(e);
 }
 };
 
@@ -365,7 +430,15 @@ return (
 <button onClick={installApp} style={styles.appButton}>Install app</button>
 )}
 
+{(pushSupported || isIOS) && (
+<button onClick={toggleAlerts} style={alertsOn ? styles.alertsOnButton : styles.appButton} title={alertsOn ? "Turn off new-song notifications" : "Get a notification when new songs are added"}>
+{alertsOn ? "🔔 Notifications on" : "🔔 Notify me of new songs"}
+</button>
+)}
+
 </div>
+
+{alertNote && <div style={styles.installHelp}>{alertNote}</div>}
 
 {installHelp && (
 <div style={styles.installHelp}>
@@ -678,6 +751,17 @@ color: "#fff7ed",
 fontSize: "15px",
 cursor: "pointer",
 textDecoration: "none",
+whiteSpace: "nowrap"
+},
+
+alertsOnButton: {
+padding: "8px 14px",
+borderRadius: "20px",
+border: "1px solid #ea580c",
+background: "#fff7ed",
+color: "#c2410c",
+fontSize: "15px",
+cursor: "pointer",
 whiteSpace: "nowrap"
 },
 
