@@ -357,12 +357,8 @@ if (!cached && song?.code) {
 fetch(`/api/song?code=${encodeURIComponent(song.code)}`)
 .then(async (r) => {
 const d = await r.json().catch(() => ({}));
-if (r.ok && d.lyrics) return d.lyrics;
-if (r.status === 429 || r.status === 404) throw new Error(d.error || "Could not open this song. Please try again.");
-/* Until the database is closed to the public key, fall back to reading the text directly. */
-const { data } = await supabase.from("songs").select("lyrics").eq("code", song.code).eq("status", "published").maybeSingle();
-if (data?.lyrics) return data.lyrics;
-throw new Error(d.error || "Could not open this song. Please try again.");
+if (!r.ok || !d.lyrics) throw new Error(d.error || "Could not open this song. Please try again.");
+return d.lyrics;
 })
 .then((lyrics) => {
 lyricsCache.current.set(song.code, lyrics);
