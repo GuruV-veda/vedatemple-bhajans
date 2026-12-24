@@ -4,6 +4,7 @@
 // private LYRICS_KEY (set in Vercel's settings, never sent to the browser). The database
 // limits how many different songs one connection can open, and refuses known robots here.
 import { createHash } from "node:crypto";
+import { scramble } from "../src/scramble.js";
 
 const SUPABASE_URL = "https://impsslvlluihsfharioo.supabase.co";
 // The public (anon) key, the same one the app uses.
@@ -43,7 +44,8 @@ export default async function handler(req, res) {
     if (!r.ok || !data) return send(res, 502, { error: "Songs are not available right now." });
     if (data.limited) return send(res, 429, { error: "Too many songs have been opened from this network today. Please try again later." });
     if (data.missing) return send(res, 404, { error: "This song is not available." });
-    return send(res, 200, { lyrics: data.lyrics });
+    // Scrambled, so the browser's developer tools do not show the text (see src/scramble.js).
+    return send(res, 200, { s: scramble(data.lyrics) });
   } catch {
     return send(res, 502, { error: "Songs are not available right now." });
   }

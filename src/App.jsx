@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef } from "react";
 import { supabase } from "./supabase";
 import { toEasyEnglish } from "./easyEnglish";
+import { unscramble } from "./scramble";
 import { Analytics } from "@vercel/analytics/react"
 
 /* Public half of the key the admin app signs new-song notifications with. */
@@ -357,8 +358,8 @@ if (!cached && song?.code) {
 fetch(`/api/song?code=${encodeURIComponent(song.code)}`)
 .then(async (r) => {
 const d = await r.json().catch(() => ({}));
-if (!r.ok || !d.lyrics) throw new Error(d.error || "Could not open this song. Please try again.");
-return d.lyrics;
+if (!r.ok || !d.s) throw new Error(d.error || "Could not open this song. Please try again.");
+return unscramble(d.s);
 })
 .then((lyrics) => {
 lyricsCache.current.set(song.code, lyrics);
