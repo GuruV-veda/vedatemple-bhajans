@@ -27,6 +27,12 @@ const [fontSize, setFontSize] = useState(24);
 const [isFullscreen, setIsFullscreen] = useState(false);
 
 const [audioSrc, setAudioSrc] = useState("");
+const [linkNote, setLinkNote] = useState("");
+
+/* The page blocks copying; this lets only the Copy link button through. */
+const allowCopyRef = useRef(false);
+/* A shared link (?song=Ayyappa_015) is opened once, when the songs first load. */
+const linkOpenedRef = useRef(false);
 
 const langShort = {
 easy: "EASY",
@@ -51,6 +57,7 @@ fetchPlaylists();
 useEffect(() => {
 
   const preventCopy = (e) => {
+    if (allowCopyRef.current) return;
     e.preventDefault();
   };
 
@@ -101,6 +108,13 @@ const { data } = await supabase
 .order("title");
 
 setSongs(data || []);
+
+if (!linkOpenedRef.current) {
+linkOpenedRef.current = true;
+const code = new URLSearchParams(window.location.search).get("song");
+const linked = code && (data || []).find((s) => s.code === code);
+if (linked) loadSong(linked);
+}
 
 const allTags = (data || []).flatMap((s) => {
 if (!s.tags) return [];
@@ -157,6 +171,14 @@ setLoading(false);
 const loadSong = (song) => {
 
 setSelectedSong(song);
+setLinkNote("");
+
+/* Keep the address bar on this song's link. */
+if (song?.code) {
+const url = new URL(window.location.href);
+url.searchParams.set("song", song.code);
+window.history.replaceState(null, "", url);
+}
 
 if (song?.lyrics?.roman) {
 setViewLanguage("easy");
@@ -169,6 +191,48 @@ setFontSize(24);
 
 if (song.audio !== audioSrc) {
 setAudioSrc(song.audio || "");
+}
+};
+
+/* Share a song */
+
+const songLink = (song) => {
+const url = new URL(window.location.origin + "/");
+url.searchParams.set("song", song.code);
+return url.toString();
+};
+
+const showNote = (text) => {
+setLinkNote(text);
+setTimeout(() => setLinkNote(""), 2500);
+};
+
+const copyLink = async () => {
+const link = songLink(selectedSong);
+try {
+await navigator.clipboard.writeText(link);
+showNote("Link copied");
+} catch {
+/* Older browsers: copy through a hidden text box. */
+const box = document.createElement("textarea");
+box.value = link;
+document.body.appendChild(box);
+box.select();
+allowCopyRef.current = true;
+const done = document.execCommand("copy");
+allowCopyRef.current = false;
+box.remove();
+showNote(done ? "Link copied" : link);
+}
+};
+
+const canShare = typeof navigator !== "undefined" && !!navigator.share;
+
+const shareLink = async () => {
+try {
+await navigator.share({ title: selectedSong.title, text: selectedSong.title, url: songLink(selectedSong) });
+} catch (e) {
+if (e?.name !== "AbortError") copyLink();
 }
 };
 
@@ -361,6 +425,14 @@ onClick={() => loadSong(song)}
 <strong>Deity:</strong> {selectedSong.deities?.name}
 {shownNumber(selectedSong) && <> &nbsp; <strong>No.</strong> {shownNumber(selectedSong)}</>}
 </p>
+
+{selectedSong.code && (
+<div style={styles.shareBar}>
+<button onClick={copyLink} style={styles.shareButton}>Copy link</button>
+{canShare && <button onClick={shareLink} style={styles.shareButton}>Share</button>}
+{linkNote && <span style={styles.linkNote}>{linkNote}</span>}
+</div>
+)}
 
 <div style={styles.languageBar}>
 
@@ -627,6 +699,30 @@ WebkitUserSelect: "none",
 MozUserSelect: "none",
 msUserSelect: "none",
 WebkitTouchCallout: "none"
+},
+
+shareBar: {
+display: "flex",
+flexWrap: "wrap",
+alignItems: "center",
+gap: "8px",
+margin: "4px 0 8px"
+},
+
+shareButton: {
+padding: "8px 14px",
+border: "1px solid #ea580c",
+borderRadius: "20px",
+background: "#fff7ed",
+color: "#9a3412",
+cursor: "pointer",
+fontSize: "15px"
+},
+
+linkNote: {
+color: "#166534",
+fontSize: "14px",
+wordBreak: "break-all"
 },
 
 songNav: {
