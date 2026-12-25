@@ -83,6 +83,14 @@ const [searchTerm, setSearchTerm] = useState("");
 const [selectedDeity, setSelectedDeity] = useState("");
 const [selectedTag, setSelectedTag] = useState("");
 const [selectedPlaylist, setSelectedPlaylist] = useState("");
+/* How the song list is sorted: "" (usual order), "title" (A–Z) or "number". Remembered on this device. */
+const [sortBy, setSortBy] = useState(() => {
+try { return localStorage.getItem("sortBy") || ""; } catch { return ""; }
+});
+const changeSort = (value) => {
+setSortBy(value);
+try { localStorage.setItem("sortBy", value); } catch { /* private mode: just not remembered */ }
+};
 
 const [loading, setLoading] = useState(false);
 
@@ -481,9 +489,18 @@ selectedDeity ? song.deity_id === selectedDeity : true
 selectedTag ? song.tags?.includes(selectedTag) : true
 );
 
-/* Within one deity, list the songs in number order. */
-if (selectedDeity && !selectedPlaylist)
-browseList.sort((a, b) => (songNumber(a) ?? 1e9) - (songNumber(b) ?? 1e9));
+/* Sorting. Usually: within one deity, number order; a playlist keeps its own order.
+   A–Z sorts by title. Song no. sorts by number, by deity first when no deity is picked. */
+const deityName = (song) => deities.find((d) => d.id === song.deity_id)?.name || "";
+const byTitle = (a, b) => (a.title || "").localeCompare(b.title || "", undefined, { sensitivity: "base" });
+const bySongNumber = (a, b) => (songNumber(a) ?? 1e9) - (songNumber(b) ?? 1e9);
+
+if (sortBy === "title")
+browseList.sort(byTitle);
+else if (sortBy === "number")
+browseList.sort((a, b) => (selectedDeity ? 0 : deityName(a).localeCompare(deityName(b))) || bySongNumber(a, b) || byTitle(a, b));
+else if (selectedDeity && !selectedPlaylist)
+browseList.sort(bySongNumber);
 
 const filteredSongs = browseList.filter((song) =>
 byNumber
@@ -600,6 +617,19 @@ style={styles.select}
 </option>
 
 ))}
+
+</select>
+
+<select
+value={sortBy}
+onChange={(e) => changeSort(e.target.value)}
+style={styles.select}
+aria-label="Sort songs"
+>
+
+<option value="">Sort: {selectedPlaylist ? "playlist order" : "default"}</option>
+<option value="title">Sort: A–Z</option>
+<option value="number">Sort: song no.</option>
 
 </select>
 
